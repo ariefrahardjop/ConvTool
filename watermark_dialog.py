@@ -65,6 +65,7 @@ class WatermarkDialog(tk.Toplevel):
         right = ttk.Frame(main)
         right.pack(side="left", anchor="n", fill="both", expand=True,
                    padx=(12, 12), pady=(10, 12))
+        self._right_frame = right  # untuk susun-ulang responsif
         self.pv = ttk.LabelFrame(right, text="Pratinjau langsung")
         self.pv.pack(fill="both", expand=True)
         # width (satuan karakter) memberi kolom pratinjau lebar awal
@@ -211,9 +212,63 @@ class WatermarkDialog(tk.Toplevel):
             self._load_address()
         self._update_preview_title()
         self._schedule_preview(300)
+        # ---- responsif (v1.9.7): bila jendela sempit, dua kolom
+        # (form | pratinjau) menumpuk ke bawah, bukan berdampingan
+        # sampai pratinjau/form terpotong di luar layar (kasus yang
+        # sama dengan EXIF Editor, screenshot Rif 27 Nov 2026).
+        # Ambang = lebar alami susunan berdampingan + ruang
+        # scrollbar/tepi; diukur sekali dari isi, jadi ikut font/DPI.
+        self.update_idletasks()
+        self._wide_reqwidth = main.winfo_reqwidth()
+        self._layout_mode = "wide"
         # Batas tinggi isi 82% layar (sisanya tombol + tepi); lebar
         # dan tinggi jendela juga dibatasi agar muat di layar kecil.
         body.fit_to_window()
+        # Bind resize SESUDAH ukuran awal dipatok dari isi lebar
+        # (alasan sama seperti exif_editor).
+        self.bind("<Configure>", self._on_resize)
+
+    # ---------------------------------------------- susun-ulang responsif
+
+    def _on_resize(self, _event=None):
+        """Susun ulang kolom saat lebar jendela berubah. Hanya bekerja
+        bila mode berubah — jadi tidak ada loop Configure."""
+        try:
+            width = self.winfo_width()
+        except Exception:
+            return
+        if width <= 1:  # belum tampil
+            return
+        mode = ("narrow" if width < self._wide_reqwidth + 24 else "wide")
+        if mode == self._layout_mode:
+            return
+        self._layout_mode = mode
+        self._apply_layout(mode)
+
+    def _apply_layout(self, mode):
+        """Susun dua kolom: berdampingan (wide) atau menumpuk
+        (narrow: form di atas, pratinjau di bawah). Pratinjau
+        mengikuti lebar kolom sebenarnya, jadi ikut melebar.
+
+        Opsi pack itu lengket (lihat exif_editor._apply_layout):
+        side disebut eksplisit di tiap cabang, dan kolom kiri dipack
+        dengan before=kanan supaya urutannya tetap."""
+        if mode == "wide":
+            self._left_frame.pack(side="left", anchor="n", fill="y",
+                                  padx=(12, 0), pady=(10, 12),
+                                  before=self._right_frame)
+            self._right_frame.pack(side="left", anchor="n", fill="both",
+                                   expand=True, padx=(12, 12),
+                                   pady=(10, 12))
+        else:
+            self._left_frame.pack(side="top", fill="x",
+                                  padx=(12, 12), pady=(10, 0),
+                                  before=self._right_frame)
+            self._right_frame.pack(side="top", fill="x",
+                                   padx=(12, 12), pady=(10, 12))
+        # Lebar isi canvas menempel di nilai lama bila tidak
+        # disegarkan — kolom menumpuk tetap selebar mode lebar.
+        self._body.refresh_width()
 
     # ------------------------------------------------------------- data
 

@@ -20,22 +20,52 @@ def fit_size_for_screen(req_w, req_h, scr_w, scr_h, max_w_frac=0.96,
             max(200, min(req_h, int(scr_h * max_h_frac))))
 
 
+# Ruang yang dipakai scrollbar vertikal + tepi jendela di samping isi
+# ScrollableFrame — dipakai fit_to_screen dan ambang reflow responsif
+# supaya keduanya sepakat kapan isi muat berdampingan.
+_SCROLLBAR_ALLOWANCE = 24
+
+
 def fit_to_screen(window, max_w_frac=0.96, max_h_frac=0.94):
     """Batasi ukuran jendela dialog agar muat di layar (dipanggil
     setelah semua widget terpasang). Tanpa ini, dialog yang isinya
     tinggi (watermark, EXIF editor) bisa melebihi layar kecil dan
-    tombol bawahnya tertutup / tidak bisa diklik."""
+    tombol bawahnya tertutup / tidak bisa diklik.
+
+    PELAJARAN v1.9.7 (debug 27 Nov 2026, Xvfb 1024x600): reqwidth
+    toplevel TIDAK menghitung isi canvas ScrollableFrame — jendela
+    menciut selebar baris tombol (~409 px) padahal isinya ~1000 px.
+    Jadi ukuran isi dihitung dari isi sebenarnya (inner frame
+    ScrollableFrame bila ada, + ruang scrollbar/tepi). Dan jendela
+    yang sudah tampil tidak pernah disusutkan di bawah ukurannya
+    saat ini: sesudah reflow sempit, reqwidth isi mengecil (~409 px)
+    tapi jendela harus tetap selebar layar, bukan menciut jadi
+    strip sempit. (Efek samping: menyembunyikan sidebar tidak lagi
+    menyusutkan jendela — jendela tetap selebar semula, isinya yang
+    berkurang. Itu lebih aman daripada jendela menciut sendiri.)"""
     window.update_idletasks()
-    w, h = fit_size_for_screen(
-        window.winfo_reqwidth(), window.winfo_reqheight(),
-        window.winfo_screenwidth(), window.winfo_screenheight(),
-        max_w_frac, max_h_frac)
+    req_w = window.winfo_reqwidth()
+    req_h = window.winfo_reqheight()
+    for child in window.winfo_children():
+        if isinstance(child, ScrollableFrame):
+            req_w = max(req_w,
+                        child.inner.winfo_reqwidth() + _SCROLLBAR_ALLOWANCE)
+            req_h = max(req_h, child.inner.winfo_reqheight())
+    scr_w = window.winfo_screenwidth()
+    scr_h = window.winfo_screenheight()
+    w, h = fit_size_for_screen(req_w, req_h, scr_w, scr_h,
+                               max_w_frac, max_h_frac)
+    cur_w, cur_h = window.winfo_width(), window.winfo_height()
+    if cur_w > 1 and cur_h > 1:  # sudah tampil: jangan susutkan
+        w = max(w, min(cur_w, int(scr_w * max_w_frac)))
+        h = max(h, min(cur_h, int(scr_h * max_h_frac)))
     window.geometry("%dx%d" % (w, h))
 
 
 class ScrollableFrame(ttk.Frame):
-    """Wadah isi dialog yang bisa di-scroll vertikal bila konten lebih
-    tinggi dari ruang yang tersedia.
+    """Wadah isi dialog yang bisa di-scroll vertikal (dan horizontal
+    bila isi lebih lebar dari ruang) saat konten melebihi ruang yang
+    tersedia.
 
     Pola pakai: isi dialog dipack ke ``body.inner``; baris tombol
     dipack ke dialognya langsung (DI LUAR body) sehingga tombol
@@ -44,35 +74,70 @@ class ScrollableFrame(ttk.Frame):
     yang mengganggu (scrollbar tetap ada tapi tidak aktif).
 
     Scroll mouse wheel hanya aktif saat kursor di atas frame ini,
-    supaya tidak merebut scroll dialog lain."""
+    supaya tidak merebut scroll dialog lain. Wheel biasa = vertikal,
+    Shift+wheel = horizontal.
+
+    PELAJARAN v1.9.7 (screenshot Rif 27 Nov 2026): lebar isi DULU
+    dipaksa selebar canvas ("tidak ada scroll horizontal") — di
+    layar sempit, kolom kanan dialog (form EXIF/Watermark) terpotong
+    dan TIDAK BISA dijangkau sama sekali. Kini isi dibiarkan selebar
+    alaminya bila lebih lebar dari canvas, dan scrollbar horizontal
+    yang bekerja sebagai jaring pengaman. Dialog-dialog utama juga
+    menumpuk kolomnya bila sempit (lihat _apply_layout), jadi
+    scrollbar horizontal idealnya tidak pernah terlihat — tapi bila
+    terlihat, isinya tetap bisa dijangkau."""
 
     def __init__(self, parent):
         super().__init__(parent)
         self.canvas = tk.Canvas(self, highlightthickness=0)
         self.vbar = ttk.Scrollbar(self, orient="vertical",
                                   command=self.canvas.yview)
-        self.canvas.configure(yscrollcommand=self.vbar.set)
-        self.canvas.pack(side="left", fill="both", expand=True)
+        self.hbar = ttk.Scrollbar(self, orient="horizontal",
+                                  command=self.canvas.xview)
+        self.canvas.configure(yscrollcommand=self.vbar.set,
+                              xscrollcommand=self.hbar.set)
+        # Urutan pack: hbar bawah, vbar kanan, canvas mengisi sisanya.
+        self.hbar.pack(side="bottom", fill="x")
         self.vbar.pack(side="right", fill="y")
+        self.canvas.pack(side="left", fill="both", expand=True)
         self.inner = ttk.Frame(self.canvas)
         self._win = self.canvas.create_window((0, 0), window=self.inner,
                                               anchor="nw")
         self.inner.bind("<Configure>", self._on_inner_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
-        self.canvas.bind(
-            "<Enter>",
-            lambda _e: self.canvas.bind_all(
-                "<MouseWheel>", self._on_mousewheel))
-        self.canvas.bind(
-            "<Leave>",
-            lambda _e: self.canvas.unbind_all("<MouseWheel>"))
+        self.canvas.bind("<Enter>", self._bind_wheel)
+        self.canvas.bind("<Leave>", self._unbind_wheel)
 
     def _on_inner_configure(self, _event):
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
     def _on_canvas_configure(self, event):
-        # Lebar isi mengikuti lebar canvas (tidak ada scroll horizontal).
-        self.canvas.itemconfigure(self._win, width=event.width)
+        # Isi mengisi lebar canvas bila lebih sempit; bila isi lebih
+        # lebar dari canvas, biarkan lebar alaminya dan scroll
+        # horizontal yang bekerja (bukan dipotong).
+        width = max(event.width, self.inner.winfo_reqwidth())
+        self.canvas.itemconfigure(self._win, width=width)
+
+    def refresh_width(self):
+        """Sesuaikan lebar isi dengan lebar canvas / lebar alami isi.
+        Dipanggil sesudah isi disusun ulang (mis. reflow responsif)
+        karena <Configure> canvas tidak selalu terpicu saat itu —
+        tanpa ini lebar isi menempel di nilai lama (lebar mode lebar)
+        dan kolom yang menumpuk tetap selebar ~1000 px di jendela
+        800 px (debug 27 Nov 2026)."""
+        self.update_idletasks()
+        width = max(self.canvas.winfo_width(),
+                    self.inner.winfo_reqwidth())
+        self.canvas.itemconfigure(self._win, width=width)
+
+    def _bind_wheel(self, _event):
+        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.canvas.bind_all("<Shift-MouseWheel>",
+                             self._on_shift_mousewheel)
+
+    def _unbind_wheel(self, _event):
+        self.canvas.unbind_all("<MouseWheel>")
+        self.canvas.unbind_all("<Shift-MouseWheel>")
 
     def _on_mousewheel(self, event):
         # Windows: delta kelipatan 120 (negatif = ke bawah).
@@ -82,6 +147,15 @@ class ScrollableFrame(ttk.Frame):
             steps = 0
         if steps:
             self.canvas.yview_scroll(steps, "units")
+
+    def _on_shift_mousewheel(self, event):
+        # Shift+wheel = scroll horizontal.
+        try:
+            steps = -int(event.delta / 120)
+        except Exception:
+            steps = 0
+        if steps:
+            self.canvas.xview_scroll(steps, "units")
 
     def fit_height(self, max_h):
         """Batasi tinggi canvas: setinggi isi bila isi pendek, atau

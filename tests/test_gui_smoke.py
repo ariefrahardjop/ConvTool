@@ -23,7 +23,7 @@ import os
 import shutil
 import sys
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -38,6 +38,7 @@ import exif_editor  # noqa: E402
 import pdf_tools  # noqa: E402
 import resize_dialog  # noqa: E402
 import single_instance  # noqa: E402
+import ui_common  # noqa: E402
 import watermark_dialog  # noqa: E402
 
 WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "work-gui")
@@ -65,8 +66,25 @@ def all_buttons(widget):
     return out
 
 
+def _ancestor_canvas(widget):
+    """Canvas ScrollableFrame yang menaungi widget, atau None bila
+    widget di luar area scroll (mis. baris tombol dialog)."""
+    parent = widget.master
+    while parent is not None:
+        if parent.winfo_class() == "Canvas":
+            return parent
+        parent = parent.master
+    return None
+
+
 def assert_fits(root, dlg, name):
-    """Dialog muat di layar dan SEMUA tombolnya terlihat penuh."""
+    """Dialog muat di layar dan SEMUA tombolnya terlihat penuh —
+    kecuali tombol di dalam area scroll (isi ScrollableFrame):
+    tombol itu tidak harus terlihat sekaligus, tapi harus berada di
+    dalam scrollregion sehingga dijangkau dengan scroll. (v1.9.7:
+    di mode sempit, form EXIF menumpuk ke bawah dan tombol
+    "Tampilkan Peta" / "Buka di OpenStreetMap" berada di bawah
+    lipatan — benar dan bisa di-scroll, bukan bug.)"""
     dlg.deiconify()
     dlg.update_idletasks()
     dlg.update()
@@ -79,6 +97,19 @@ def assert_fits(root, dlg, name):
           w <= scr_w, "")
     dlg_top = dlg.winfo_rooty()
     for btn in all_buttons(dlg):
+        canvas = _ancestor_canvas(btn)
+        if canvas is not None:
+            region = canvas.bbox("all")
+            # Posisi tombol dalam koordinat canvas (termasuk bagian
+            # yang sudah di-scroll ke atas).
+            top = (btn.winfo_rooty() - canvas.winfo_rooty()
+                   + canvas.yview()[0] * (region[3] - region[1]))
+            bottom = top + btn.winfo_height()
+            check("%s tombol '%s' di dalam area scroll"
+                  % (name, btn.cget("text") or btn.winfo_class()),
+                  region[1] <= top and bottom <= region[3],
+                  "y=%d..%d dari %d" % (top, bottom, region[3]))
+            continue
         top = btn.winfo_rooty() - dlg_top
         bottom = top + btn.winfo_height()
         check("%s tombol '%s' terlihat penuh"
@@ -241,6 +272,30 @@ def main():
           dlg._main_frame.pack_slaves()[0] is dlg._sidebar, "")
     check("exif tampilkan tombol » lepas lagi",
           dlg._show_sidebar_btn.winfo_manager() == "", "")
+    # Responsif (v1.9.7): jendela sempit -> kolom menumpuk, form
+    # tetap terjangkau; jendela lebar -> kembali berdampingan.
+    dlg.geometry("800x600")
+    dlg.update_idletasks()
+    dlg.update()
+    check("exif sempit mode narrow",
+          dlg._layout_mode == "narrow", dlg._layout_mode)
+    form_right = (dlg._form_frame.winfo_rootx()
+                  + dlg._form_frame.winfo_width())
+    dlg_right = dlg.winfo_rootx() + dlg.winfo_width()
+    check("exif sempit form tidak terpotong di luar jendela",
+          form_right <= dlg_right + 1,
+          "form %d, jendela %d" % (form_right, dlg_right))
+    check("exif sempit form di bawah pratinjau (menumpuk)",
+          dlg._form_frame.winfo_rooty()
+          > dlg._preview_frame.winfo_rooty(), "")
+    dlg.geometry("1400x900")
+    dlg.update_idletasks()
+    dlg.update()
+    check("exif lebar mode wide kembali",
+          dlg._layout_mode == "wide", dlg._layout_mode)
+    check("exif lebar form di kanan pratinjau (berdampingan)",
+          dlg._form_frame.winfo_rootx()
+          > dlg._preview_frame.winfo_rootx(), "")
     dlg.destroy()
 
     dlg = watermark_dialog.WatermarkDialog(root, photos[:1], "klasik")
@@ -259,6 +314,30 @@ def main():
     check("watermark add_files label jumlah 3 foto",
           dlg.count_var.get().startswith("3 foto dipilih."),
           dlg.count_var.get()[:20])
+    # Responsif (v1.9.7): sama seperti EXIF — sempit menumpuk,
+    # lebar berdampingan lagi.
+    dlg.geometry("800x600")
+    dlg.update_idletasks()
+    dlg.update()
+    check("watermark sempit mode narrow",
+          dlg._layout_mode == "narrow", dlg._layout_mode)
+    right_edge = (dlg._right_frame.winfo_rootx()
+                  + dlg._right_frame.winfo_width())
+    dlg_right = dlg.winfo_rootx() + dlg.winfo_width()
+    check("watermark sempit pratinjau tidak terpotong di luar jendela",
+          right_edge <= dlg_right + 1,
+          "pratinjau %d, jendela %d" % (right_edge, dlg_right))
+    check("watermark sempit pratinjau di bawah form (menumpuk)",
+          dlg._right_frame.winfo_rooty()
+          > dlg._left_frame.winfo_rooty(), "")
+    dlg.geometry("1400x900")
+    dlg.update_idletasks()
+    dlg.update()
+    check("watermark lebar mode wide kembali",
+          dlg._layout_mode == "wide", dlg._layout_mode)
+    check("watermark lebar pratinjau di kanan form (berdampingan)",
+          dlg._right_frame.winfo_rootx()
+          > dlg._left_frame.winfo_rootx(), "")
     dlg.destroy()
 
     dlg = resize_dialog.ResizeDialog(root, photos[:1], kind="image")
@@ -383,6 +462,31 @@ def main():
     check("launcher tombol Periksa Pembaruan ada",
           "Periksa Pembaruan" in btns, str(btns))
     app.destroy()
+
+    print("\n== ScrollableFrame: scroll horizontal bila isi lebar ==")
+    # root utama sudah di-destroy sebelum launcher; pakai Tk baru.
+    sf_root = tk.Tk()
+    sf_root.withdraw()
+    sf = ui_common.ScrollableFrame(sf_root)
+    sf.pack(fill="both", expand=True)
+    ttk.Label(sf.inner, text="X" * 400).pack()
+    sf_root.update_idletasks()
+    sf_root.update()
+    sf.canvas.configure(width=300)
+    sf_root.update_idletasks()
+    sf_root.update()
+    check("scrollable isi lebar tidak dipaksa selebar canvas",
+          sf.inner.winfo_reqwidth() > 300,
+          str(sf.inner.winfo_reqwidth()))
+    check("scrollable scrollregion mencakup isi lebar",
+          sf.canvas.bbox("all")[2] > 300,
+          str(sf.canvas.bbox("all")))
+    sf.canvas.xview_moveto(0.5)
+    sf_root.update_idletasks()
+    check("scrollable xview bisa bergeser",
+          sf.canvas.xview()[0] > 0, str(sf.canvas.xview()))
+    sf.destroy()
+    sf_root.destroy()
 
     print("\n==================================")
     print("LOLOS: %d   GAGAL: %d" % (PASSES[0], len(FAILURES)))

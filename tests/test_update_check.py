@@ -19,21 +19,36 @@ import update_check  # noqa: E402
 
 WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "work-update")
 
+def _bump(version_text, delta=1):
+    """Naikkan patch terakhir (1.9.7 -> 1.9.8); delta negatif = turun."""
+    parts = [int(p) for p in version_text.split(".")]
+    parts[-1] += delta
+    return ".".join(str(p) for p in parts)
+
+
+# Rilis "baru" = satu patch di atas versi aplikasi saat ini, jadi uji
+# ini tetap valid tiap kali APP_VERSION naik.
+NEW_VERSION = _bump(update_check.APP_VERSION)
+NEW_TAG = "v" + NEW_VERSION
+OLDER_VERSION = _bump(update_check.APP_VERSION, -1)
+
 RELEASE_NEW = {
-    "tag_name": "v1.9.7",
-    "name": "ConvTool v1.9.7",
+    "tag_name": NEW_TAG,
+    "name": "ConvTool v%s" % NEW_VERSION,
     "body": "- Perbaikan A\n- Perbaikan B",
     "assets": [
         {"name": "ConvTool.exe",
          "browser_download_url": None,  # diisi per tes (URL server lokal)
          "size": 1234},
-        {"name": "ConvTool-v1.9.7.zip",
+        {"name": "ConvTool-v%s.zip" % NEW_VERSION,
          "browser_download_url": "https://example.invalid/x.zip",
          "size": 999},
     ],
 }
-RELEASE_OLD = dict(RELEASE_NEW, tag_name="v1.9.5")
-RELEASE_NO_EXE = dict(RELEASE_NEW, tag_name="v1.9.8", assets=[
+# Rilis "lama" = versi aplikasi saat ini (tidak lebih baru).
+RELEASE_OLD = dict(RELEASE_NEW, tag_name="v" + update_check.APP_VERSION)
+# Rilis tanpa exe (versi baru, tapi tanpa aset ConvTool.exe).
+RELEASE_NO_EXE = dict(RELEASE_NEW, assets=[
     {"name": "readme.txt", "browser_download_url": "https://example.invalid/r.txt", "size": 5}])
 
 
@@ -127,11 +142,14 @@ class UpdateCheckTests(unittest.TestCase):
         self.assertEqual(update_check._parse_version("sampah"), (0,))
 
     def test_is_newer(self):
-        self.assertTrue(update_check._is_newer("v1.9.7"))
-        self.assertTrue(update_check._is_newer("v1.10.0"))
-        self.assertFalse(update_check._is_newer("v1.9.6"))
-        self.assertFalse(update_check._is_newer("v1.9.5"))
-        self.assertFalse(update_check._is_newer("1.9.6"))
+        self.assertTrue(update_check._is_newer(NEW_TAG))
+        self.assertTrue(update_check._is_newer(
+            "v" + _bump(NEW_VERSION)))
+        self.assertFalse(update_check._is_newer(
+            "v" + update_check.APP_VERSION))  # sama = tidak lebih baru
+        self.assertFalse(update_check._is_newer("v" + OLDER_VERSION))
+        self.assertFalse(update_check._is_newer(
+            update_check.APP_VERSION))
 
     # ---- parsing rilis ----
     def test_info_from_release_new(self):
@@ -140,7 +158,7 @@ class UpdateCheckTests(unittest.TestCase):
         data["assets"][0]["browser_download_url"] = "http://x/ConvTool.exe"
         info = update_check._info_from_release(data)
         self.assertIsNotNone(info)
-        self.assertEqual(info["version_text"], "1.9.7")
+        self.assertEqual(info["version_text"], NEW_VERSION)
         self.assertEqual(info["download_url"], "http://x/ConvTool.exe")
         self.assertEqual(info["size"], 1234)
         self.assertIn("Perbaikan A", info["notes"])
@@ -160,7 +178,7 @@ class UpdateCheckTests(unittest.TestCase):
         info, err = update_check.check_now()
         self.assertFalse(err)
         self.assertIsNotNone(info)
-        self.assertEqual(info["version_text"], "1.9.7")
+        self.assertEqual(info["version_text"], NEW_VERSION)
         self.assertEqual(Handler.hits, 1)
 
     def test_check_now_once_a_day(self):
@@ -171,7 +189,7 @@ class UpdateCheckTests(unittest.TestCase):
         # tanpa mengambil lagi.
         info2, err2 = update_check.check_now()
         self.assertFalse(err2)
-        self.assertEqual(info2["version_text"], "1.9.7")
+        self.assertEqual(info2["version_text"], NEW_VERSION)
         self.assertEqual(Handler.hits, hits_after_first)
 
     def test_check_now_up_to_date(self):
@@ -202,7 +220,7 @@ class UpdateCheckTests(unittest.TestCase):
     def test_mark_notified_clears_pending(self):
         info, _ = update_check.check_now()
         self.assertIsNotNone(info)
-        update_check.mark_notified("1.9.7")
+        update_check.mark_notified(NEW_VERSION)
         # Sesudah diberitahukan: pending hilang; cek berikut
         # menghormati sekali-sehari (tidak mengambil lagi).
         hits = Handler.hits
@@ -264,7 +282,7 @@ class UpdateCheckTests(unittest.TestCase):
             time.sleep(0.1)
         info = update_check.take_pending()
         self.assertIsNotNone(info)
-        self.assertEqual(info["version_text"], "1.9.7")
+        self.assertEqual(info["version_text"], NEW_VERSION)
         self.assertIsNone(update_check.take_pending())
 
 

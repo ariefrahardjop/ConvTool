@@ -72,6 +72,7 @@ class ExifEditorDialog(tk.Toplevel):
         # ---- isi (bisa di-scroll di layar kecil) + tombol tetap di bawah
         body = ScrollableFrame(self)
         body.pack(fill="both", expand=True)
+        self._body = body  # untuk refresh lebar sesudah reflow
         self._body = body
         inner = body.inner
 
@@ -99,6 +100,7 @@ class ExifEditorDialog(tk.Toplevel):
         # ---- kanan: form
         right = ttk.Frame(main)
         right.pack(side="left", anchor="n", fill="y")
+        self._form_frame = right  # untuk susun-ulang responsif
 
         ttk.Label(right, text="Tanggal & Jam (DateTimeOriginal)",
                   font=("", 10, "bold")).pack(anchor="w")
@@ -183,9 +185,90 @@ class ExifEditorDialog(tk.Toplevel):
 
         if self.files:
             self._load_photo(0)
+        # ---- responsif (v1.9.7): bila jendela sempit, tiga kolom
+        # (daftar | pratinjau | form) menumpuk ke bawah, bukan
+        # berdampingan sampai form terpotong di luar layar (screenshot
+        # Rif 27 Nov 2026: dialog 808 px, form tidak terlihat sama
+        # sekali). Ambang = lebar alami susunan berdampingan + ruang
+        # scrollbar/tepi; diukur sekali dari isi, jadi ikut font/DPI.
+        self.update_idletasks()
+        self._wide_reqwidth = main.winfo_reqwidth()
+        self._layout_mode = "wide"
         # Batas tinggi isi 82% layar (sisanya tombol + tepi); lebar
         # dan tinggi jendela juga dibatasi agar muat di layar kecil.
         body.fit_to_window()
+        # Bind resize SESUDAH ukuran awal dipatok dari isi lebar:
+        # bila di-bind sebelumnya, reflow bisa jalan di tengah
+        # fit_to_window (saat update_idletasks) dan jendela malah
+        # dibuka selebar isi sempit (~710 px) walau layar muat
+        # lebar — di layar besar dialog harus dibuka lebar.
+        self.bind("<Configure>", self._on_resize)
+
+    # ---------------------------------------------- susun-ulang responsif
+
+    def _on_resize(self, _event=None):
+        """Susun ulang kolom saat lebar jendela berubah. Hanya bekerja
+        bila mode berubah — jadi tidak ada loop Configure."""
+        try:
+            width = self.winfo_width()
+        except Exception:
+            return
+        if width <= 1:  # belum tampil
+            return
+        mode = ("narrow" if width < self._wide_reqwidth + 24 else "wide")
+        if mode == self._layout_mode:
+            return
+        self._layout_mode = mode
+        self._apply_layout(mode)
+
+    def _apply_layout(self, mode):
+        """Susun tiga kolom: berdampingan (wide) atau menumpuk
+        (narrow: daftar di atas, pratinjau, lalu form). Daftar
+        memendek di mode sempit supaya tidak memakan layar.
+
+        PELAJARAN debug 27 Nov 2026: opsi pack itu LENGKET — pack
+        ulang tanpa menyebut side TIDAK mengembalikan side ke
+        "top", melainkan mempertahankan "left" dari pack sebelumnya,
+        sehingga kolom tetap berdampingan walau mode sudah narrow.
+        Jadi side disebut eksplisit di tiap cabang. Sidebar juga
+        dipack dengan before=pratinjau supaya urutannya tetap
+        pertama walau sempat di-pack_forget (pack ulang widget yang
+        sudah ter-pack tidak mengubah urutannya)."""
+        if mode == "wide":
+            if not self._sidebar_hidden:
+                self._sidebar.pack(side="left", anchor="n", fill="y",
+                                   padx=(0, 12),
+                                   before=self._preview_frame)
+            self._preview_frame.pack(side="left", anchor="n",
+                                     padx=(0, 12))
+            self._form_frame.pack(side="left", anchor="n", fill="y")
+            self.file_list.configure(height=8)
+        else:
+            if not self._sidebar_hidden:
+                self._sidebar.pack(side="top", fill="x", pady=(0, 8),
+                                   before=self._preview_frame)
+            self._preview_frame.pack(side="top", fill="x", anchor="n",
+                                     pady=(0, 8))
+            self._form_frame.pack(side="top", fill="x", anchor="n")
+            self.file_list.configure(height=4)
+        if self._show_sidebar_btn.winfo_manager() == "pack":
+            self._pack_show_button()
+        # Lebar isi canvas menempel di nilai lama bila tidak
+        # disegarkan — kolom menumpuk tetap selebar mode lebar.
+        self._body.refresh_width()
+
+    def _pack_show_button(self):
+        """Tombol » (tampilkan sidebar lagi): di tepi kiri pratinjau
+        bila lebar, di atas pratinjau bila sempit."""
+        self._show_sidebar_btn.pack_forget()
+        if self._layout_mode == "wide":
+            self._show_sidebar_btn.pack(side="left", anchor="n",
+                                        padx=(0, 6),
+                                        before=self._preview_frame)
+        else:
+            self._show_sidebar_btn.pack(side="top", anchor="w",
+                                        pady=(0, 4),
+                                        before=self._preview_frame)
 
     # ------------------------------------------------------------- antrean
 
@@ -219,6 +302,7 @@ class ExifEditorDialog(tk.Toplevel):
         sidebar = ttk.Frame(self._main_frame)
         sidebar.pack(side="left", anchor="n", fill="y", padx=(0, 12))
         self._sidebar = sidebar
+        self._sidebar_hidden = False
         header = ttk.Frame(sidebar)
         header.pack(fill="x")
         self._sidebar_title_var = tk.StringVar(
@@ -248,9 +332,8 @@ class ExifEditorDialog(tk.Toplevel):
         """Sembunyikan sidebar daftar foto; tombol » muncul di tepi
         kiri untuk menampilkannya lagi. Dialog menyempit mengikuti."""
         self._sidebar.pack_forget()
-        self._show_sidebar_btn.pack(side="left", anchor="n",
-                                    padx=(0, 6),
-                                    before=self._preview_frame)
+        self._sidebar_hidden = True
+        self._pack_show_button()
         try:
             from ui_common import fit_to_screen
             fit_to_screen(self)
@@ -259,10 +342,11 @@ class ExifEditorDialog(tk.Toplevel):
 
     def _show_sidebar(self):
         """Tampilkan lagi sidebar daftar foto di posisi semula
-        (paling kiri, sebelum pratinjau)."""
+        (paling kiri, sebelum pratinjau) — atau di atas, bila
+        jendela sedang sempit."""
         self._show_sidebar_btn.pack_forget()
-        self._sidebar.pack(side="left", anchor="n", fill="y",
-                           padx=(0, 12), before=self._preview_frame)
+        self._sidebar_hidden = False
+        self._apply_layout(self._layout_mode)
         try:
             from ui_common import fit_to_screen
             fit_to_screen(self)

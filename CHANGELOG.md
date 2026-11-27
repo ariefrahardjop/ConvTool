@@ -1,5 +1,11 @@
 # ConvTool — Perubahan
 
+## v1.9.7 (27 Nov 2026)
+- **EXIF Editor + Watermark kini responsif.** Di layar sempit, kolom dialog menumpuk ke bawah (daftar di atas, pratinjau, lalu form) supaya form tidak terpotong di luar layar; di layar lebar tetap berdampingan. Susunan berubah otomatis saat jendela di-resize.
+- **Jaring pengaman ScrollableFrame.** Isi yang lebih lebar dari jendela tidak lagi terpotong diam-diam: ada scrollbar horizontal (Shift+wheel = scroll horizontal).
+- **Perbaikan fit_to_screen.** Ukuran jendela dihitung dari isi sebenarnya; jendela yang sudah tampil tidak disusutkan di bawah ukurannya saat ini.
+- Uji GUI 100/100 di layar 1024x600, 800x600, dan 1366x768.
+
 ## v1.9.6 (19 Nov 2026)
 - Notif update: aplikasi mengecek GitHub saat dibuka dan memberi tahu bila ada versi baru.
 - Update berupa exe jadi: unduh ConvTool.exe baru, aplikasi menutup, memasang, lalu membuka lagi sendiri — tanpa Python, tanpa build manual.

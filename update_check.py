@@ -30,7 +30,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 
-APP_VERSION = "1.9.6"
+APP_VERSION = "1.9.7"
 
 REPO_URL = "https://github.com/ariefrahardjop/ConvTool"
 API_URL = ("https://api.github.com/repos/ariefrahardjop/ConvTool"
