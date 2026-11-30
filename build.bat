@@ -36,6 +36,30 @@ if errorlevel 1 (
   exit /b 1
 )
 
+REM Uji import PyMuPDF SEBELUM build: bila gagal, exe hasil build
+REM pasti gagal juga dengan error yang sama - lebih baik berhenti
+REM di sini dengan pesan yang jelas. Penyebab paling umum: DLL
+REM MSVCP140.dll tidak ada, alias Visual C++ Redistributable
+REM belum terpasang di PC ini.
+echo [1b/3] Uji import PyMuPDF...
+%PY% -c "import pymupdf; print('PyMuPDF', pymupdf.__version__)" >nul 2>&1
+if errorlevel 1 (
+  echo.
+  echo PyMuPDF TIDAK BISA di-import di Python ini.
+  echo Penyebab paling umum: MSVCP140.dll tidak ada - Visual C++
+  echo Redistributable belum terpasang.
+  echo.
+  echo Periksa dulu:  dir C:\Windows\System32\msvcp140.dll
+  echo Bila tidak ada, install:
+  echo https://aka.ms/vs/17/release/vc_redist.arm64.exe
+  echo Untuk Python ARM64 pakai link di atas; untuk Python 64-bit
+  echo biasa pakai vc_redist.x64.exe dari halaman yang sama.
+  echo Lalu jalankan build.bat lagi.
+  echo.
+  pause
+  exit /b 1
+)
+
 echo [2/3] Install PyInstaller...
 %PY% -m pip install pyinstaller
 if errorlevel 1 (
