@@ -266,6 +266,13 @@ class WatermarkDialog(tk.Toplevel):
                                   before=self._right_frame)
             self._right_frame.pack(side="top", fill="x",
                                    padx=(12, 12), pady=(10, 12))
+        # Mode sempit = isi pas selebar jendela (lihat
+        # exif_editor._apply_layout): tanpa ini, isi yang lebih lebar
+        # dari canvas memunculkan scrollbar horizontal dan isi
+        # bergeser — di layar Rif 3 Des 2026 dialog ini masih muat,
+        # tapi pengaman ini membuatnya tetap muat di font/DPI yang
+        # lebih besar.
+        self._body.set_fit_width(mode == "narrow")
         # Lebar isi canvas menempel di nilai lama bila tidak
         # disegarkan — kolom menumpuk tetap selebar mode lebar.
         self._body.refresh_width()

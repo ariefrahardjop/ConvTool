@@ -208,18 +208,53 @@ class ExifEditorDialog(tk.Toplevel):
 
     def _on_resize(self, _event=None):
         """Susun ulang kolom saat lebar jendela berubah. Hanya bekerja
-        bila mode berubah — jadi tidak ada loop Configure."""
+        bila mode berubah — jadi tidak ada loop Configure. Bila mode
+        tetap sempit, kolom tabel tag tetap dipaskan ke lebar baru
+        (geser jendela lebih sempit tanpa ganti mode tetap harus
+        muat). Pelindung _in_resize: update_idletasks di dalam
+        _fit_tree_columns bisa memproses <Configure> bersarang —
+        tanpa pelindung, handler ini bisa masuk berulang kali."""
+        if getattr(self, "_in_resize", False):
+            return
+        self._in_resize = True
         try:
-            width = self.winfo_width()
+            try:
+                width = self.winfo_width()
+            except Exception:
+                return
+            if width <= 1:  # belum tampil
+                return
+            mode = ("narrow" if width < self._wide_reqwidth + 24
+                    else "wide")
+            if mode == self._layout_mode:
+                if mode == "narrow":
+                    self._fit_tree_columns()
+                return
+            self._layout_mode = mode
+            self._apply_layout(mode)
+        finally:
+            self._in_resize = False
+
+    def _fit_tree_columns(self):
+        """Paskan lebar kolom tabel tag ke lebar canvas di mode sempit.
+
+        BUG v1.9.7 (screenshot Rif 3 Des 2026, jendela 798 px,
+        skala DPI 1.25): kolom Tag 180 + Nilai 480 = 660 px memaksa
+        inner selebar 686 px, padahal canvas cuma 623 px — scrollbar
+        horizontal muncul dan pratinjau (tengah di frame 686 px)
+        tampak bergeser ke kanan dengan ruang kosong di kiri. Di
+        mode sempit kolom mengecil mengikuti canvas; di mode lebar
+        _apply_layout mengembalikan 180/480."""
+        try:
+            self.update_idletasks()
+            avail = self._body.canvas.winfo_width() - 24 - 4
         except Exception:
             return
-        if width <= 1:  # belum tampil
-            return
-        mode = ("narrow" if width < self._wide_reqwidth + 24 else "wide")
-        if mode == self._layout_mode:
-            return
-        self._layout_mode = mode
-        self._apply_layout(mode)
+        if avail < 280:
+            avail = 280
+        tag_w = max(100, int(avail * 0.28))
+        self.tree.column("Tag", width=tag_w)
+        self.tree.column("Nilai", width=avail - tag_w)
 
     def _apply_layout(self, mode):
         """Susun tiga kolom: berdampingan (wide) atau menumpuk
@@ -243,6 +278,9 @@ class ExifEditorDialog(tk.Toplevel):
                                      padx=(0, 12))
             self._form_frame.pack(side="left", anchor="n", fill="y")
             self.file_list.configure(height=8)
+            self.tree.column("Tag", width=180)
+            self.tree.column("Nilai", width=480)
+            self._body.set_fit_width(False)
         else:
             if not self._sidebar_hidden:
                 self._sidebar.pack(side="top", fill="x", pady=(0, 8),
@@ -251,6 +289,11 @@ class ExifEditorDialog(tk.Toplevel):
                                      pady=(0, 8))
             self._form_frame.pack(side="top", fill="x", anchor="n")
             self.file_list.configure(height=4)
+            # Mode sempit = isi pas selebar jendela: tanpa ini, tabel
+            # tag (kolom tetap 660 px) memaksa isi lebih lebar dari
+            # canvas dan scrollbar horizontal muncul (bug v1.9.7).
+            self._body.set_fit_width(True)
+            self._fit_tree_columns()
         if self._show_sidebar_btn.winfo_manager() == "pack":
             self._pack_show_button()
         # Lebar isi canvas menempel di nilai lama bila tidak

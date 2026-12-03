@@ -488,6 +488,93 @@ def main():
     sf.destroy()
     sf_root.destroy()
 
+    print("\n== EXIF + Watermark sempit skala DPI 1.25 (layar Rif) ==")
+    # REGRESI v1.9.8 (screenshot Rif 3 Des 2026): jendela 798x730
+    # fisik pada skala DPI 1.25 (= 638x584 logis) menampilkan
+    # scrollbar horizontal dan pratinjau bergeser ke kanan — tabel
+    # tag EXIF (kolom 180+480 = 660 px) memaksa isi selebar 686 px
+    # padahal canvas cuma 623 px. Di mode sempit kini tidak boleh
+    # ada scroll horizontal sama sekali: kolom tabel mengecil
+    # mengikuti canvas dan isi dipas selebar jendela.
+    dpi_root = tk.Tk()
+    dpi_root.withdraw()
+    dpi_root.tk.call("tk", "scaling", 1.25)
+    png = os.path.join(WORK, "foto-layar.png")
+    Image.new("RGB", (1080, 1920), (40, 120, 200)).save(png, "PNG")
+    dlg = exif_editor.ExifEditorDialog(dpi_root, [png])
+    dlg.deiconify()
+    dlg.geometry("638x584")
+    dlg.update_idletasks()
+    dlg.update()
+    check("exif dpi125 mode narrow",
+          dlg._layout_mode == "narrow", dlg._layout_mode)
+    check("exif dpi125 tanpa scroll horizontal",
+          dlg._body.hbar.get() == (0.0, 1.0),
+          str(dlg._body.hbar.get()))
+    dlg_right = dlg.winfo_rootx() + dlg.winfo_width()
+    tree_right = dlg.tree.winfo_rootx() + dlg.tree.winfo_width()
+    check("exif dpi125 tabel tag tidak terpotong di luar jendela",
+          tree_right <= dlg_right + 1,
+          "tabel %d, jendela %d" % (tree_right, dlg_right))
+    prev_right = (dlg.preview_label.winfo_rootx()
+                  + dlg.preview_label.winfo_width())
+    check("exif dpi125 pratinjau tidak terpotong di luar jendela",
+          prev_right <= dlg_right + 1,
+          "pratinjau %d, jendela %d" % (prev_right, dlg_right))
+    check("exif dpi125 kolom tabel mengecil mengikuti canvas",
+          dlg.tree.column("Tag", "width")
+          + dlg.tree.column("Nilai", "width") < 660,
+          "%d+%d" % (dlg.tree.column("Tag", "width"),
+                     dlg.tree.column("Nilai", "width")))
+    check("exif dpi125 atas form terlihat tanpa scroll",
+          dlg._form_frame.winfo_rooty()
+          < dlg.winfo_rooty() + dlg.winfo_height(), "")
+    # Geser lebih sempit tanpa ganti mode: kolom tetap dipaskan.
+    dlg.geometry("500x584")
+    dlg.update_idletasks()
+    dlg.update()
+    check("exif dpi125 geser sempit tetap tanpa scroll horizontal",
+          dlg._body.hbar.get() == (0.0, 1.0),
+          str(dlg._body.hbar.get()))
+    tree_right = dlg.tree.winfo_rootx() + dlg.tree.winfo_width()
+    dlg_right = dlg.winfo_rootx() + dlg.winfo_width()
+    check("exif dpi125 geser sempit tabel tetap di dalam jendela",
+          tree_right <= dlg_right + 1,
+          "tabel %d, jendela %d" % (tree_right, dlg_right))
+    # Kembali lebar: mode wide lagi dan tabel mengisi lebar dialog.
+    # (Nilai kolom persis 180/480 tidak bisa dibaca balik: ttk
+    # Treeview MEREGANGKAN kolomnya mengisi lebar widget, jadi
+    # column("Tag", "width") mengembalikan lebar hasil regangan
+    # — di 1400 px terbaca 529+830. Yang penting: mode wide dan
+    # tabel mengisi dialog tanpa terpotong.)
+    dlg.geometry("1400x900")
+    dlg.update_idletasks()
+    dlg.update()
+    check("exif dpi125 kembali lebar mode wide",
+          dlg._layout_mode == "wide", dlg._layout_mode)
+    check("exif dpi125 kembali lebar tanpa scroll horizontal",
+          dlg._body.hbar.get() == (0.0, 1.0),
+          str(dlg._body.hbar.get()))
+    tree_right = dlg.tree.winfo_rootx() + dlg.tree.winfo_width()
+    dlg_right = dlg.winfo_rootx() + dlg.winfo_width()
+    check("exif dpi125 kembali lebar tabel di dalam jendela",
+          tree_right <= dlg_right + 1,
+          "tabel %d, jendela %d" % (tree_right, dlg_right))
+    dlg.destroy()
+    dlg = watermark_dialog.WatermarkDialog(dpi_root, [png], "klasik")
+    dlg.deiconify()
+    dlg.geometry("638x584")
+    dlg.update_idletasks()
+    dlg.update()
+    check("watermark dpi125 mode narrow",
+          dlg._layout_mode == "narrow", dlg._layout_mode)
+    check("watermark dpi125 tanpa scroll horizontal",
+          dlg._body.hbar.get() == (0.0, 1.0),
+          str(dlg._body.hbar.get()))
+    dlg.destroy()
+    dpi_root.tk.call("tk", "scaling", 1.0)
+    dpi_root.destroy()
+
     print("\n==================================")
     print("LOLOS: %d   GAGAL: %d" % (PASSES[0], len(FAILURES)))
     if FAILURES:

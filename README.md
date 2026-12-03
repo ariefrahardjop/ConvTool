@@ -1,4 +1,4 @@
-# ConvTool v1.9.7
+# ConvTool v1.9.8
 
 Aplikasi desktop Windows untuk 6 alat konversi & resize — dipakai lewat
 **klik kanan di Windows Explorer**. Dibangun dengan Python + tkinter
@@ -7,6 +7,21 @@ Aplikasi desktop Windows untuk 6 alat konversi & resize — dipakai lewat
 
 Bahasa UI: Indonesia (nama ukuran tetap Inggris: Small / Medium / Large /
 Phone / Custom, seperti dialog "Image Resizer for Windows").
+
+## Perubahan v1.9.8 (3 Des 2026)
+
+- **EXIF Editor kini benar-benar pas di layar sempit berskala DPI.**
+  Perbaikan v1.9.7 masih menyisakan scrollbar horizontal di jendela
+  798 px pada skala DPI 1.25 (screenshot Rif 3 Des 2026): tabel tag
+  EXIF dengan kolom tetap 180+480 = 660 px memaksa isi selebar 686 px
+  padahal canvas cuma 623 px, sehingga pratinjau tampak bergeser ke
+  kanan dengan ruang kosong di kiri. Kini di mode sempit kolom tabel
+  mengecil mengikuti lebar jendela (dan kembali 180/480 di mode lebar),
+  dan isi dipas selebar jendela — tidak ada lagi scrollbar horizontal
+  di mode sempit, di kedua dialog (EXIF + Watermark).
+- Uji GUI 113/113, termasuk skenario baru: dialog EXIF + Watermark
+  pada skala DPI 1.25 di jendela 638x584 (setara 798x730 fisik),
+  digeser lebih sempit, lalu kembali lebar.
 
 ## Perubahan v1.9.7 (27 Nov 2026)
 

@@ -103,10 +103,23 @@ class ScrollableFrame(ttk.Frame):
         self.inner = ttk.Frame(self.canvas)
         self._win = self.canvas.create_window((0, 0), window=self.inner,
                                               anchor="nw")
+        # Mode "pas lebar" (v1.9.8): isi dipaksa selebar canvas,
+        # tidak pernah lebih lebar — dipakai dialog yang sudah
+        # menumpuk kolomnya di mode sempit, supaya tidak muncul
+        # scrollbar horizontal dan isi tidak bergeser ke kanan.
+        self._fit_width = False
         self.inner.bind("<Configure>", self._on_inner_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
         self.canvas.bind("<Enter>", self._bind_wheel)
         self.canvas.bind("<Leave>", self._unbind_wheel)
+
+    def set_fit_width(self, fit):
+        """Pasang/lepas mode pas-lebar. Bila dipasang, lebar isi =
+        lebar canvas (isi yang lebih lebar terpotong di kanan, bukan
+        memaksa scrollbar horizontal); bila dilepas, isi kembali
+        selebar alaminya dengan scrollbar sebagai jaring pengaman."""
+        self._fit_width = bool(fit)
+        self.refresh_width()
 
     def _on_inner_configure(self, _event):
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
@@ -114,8 +127,12 @@ class ScrollableFrame(ttk.Frame):
     def _on_canvas_configure(self, event):
         # Isi mengisi lebar canvas bila lebih sempit; bila isi lebih
         # lebar dari canvas, biarkan lebar alaminya dan scroll
-        # horizontal yang bekerja (bukan dipotong).
-        width = max(event.width, self.inner.winfo_reqwidth())
+        # horizontal yang bekerja (bukan dipotong) — kecuali mode
+        # pas-lebar aktif: isi dipaksa selebar canvas.
+        if self._fit_width:
+            width = event.width
+        else:
+            width = max(event.width, self.inner.winfo_reqwidth())
         self.canvas.itemconfigure(self._win, width=width)
 
     def refresh_width(self):
@@ -126,8 +143,11 @@ class ScrollableFrame(ttk.Frame):
         dan kolom yang menumpuk tetap selebar ~1000 px di jendela
         800 px (debug 27 Nov 2026)."""
         self.update_idletasks()
-        width = max(self.canvas.winfo_width(),
-                    self.inner.winfo_reqwidth())
+        if self._fit_width:
+            width = self.canvas.winfo_width()
+        else:
+            width = max(self.canvas.winfo_width(),
+                        self.inner.winfo_reqwidth())
         self.canvas.itemconfigure(self._win, width=width)
 
     def _bind_wheel(self, _event):
