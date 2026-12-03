@@ -488,6 +488,45 @@ def main():
     sf.destroy()
     sf_root.destroy()
 
+    print("\n== EXIF + Watermark buka langsung maximize ==")
+    # v1.9.9 (permintaan Rif 3 Des 2026: "mending buka langsung
+    # maximize saja"): dialog meminta state zoomed saat dibuka, jadi
+    # di Windows langsung layar penuh (ketiga kolom berdampingan +
+    # form terlihat). Di Xvfb tanpa window manager, zoom tidak
+    # diterapkan secara visual (state tetap normal) — yang diuji di
+    # sini adalah dialog MEMINTA zoomed saat dibuka.
+    zoom_root = tk.Tk()
+    zoom_root.withdraw()
+    calls = []
+    orig_state = tk.Toplevel.state
+
+    def spy_state(self, *a, **k):
+        if a:
+            calls.append(a[0])
+        return orig_state(self, *a, **k)
+
+    tk.Toplevel.state = spy_state
+    try:
+        dlg = exif_editor.ExifEditorDialog(zoom_root, photos[:1])
+        dlg.deiconify()
+        dlg.update_idletasks()
+        dlg.update()
+        check("exif buka meminta maximize",
+              "zoomed" in calls, str(calls))
+        dlg.destroy()
+        calls.clear()
+        dlg = watermark_dialog.WatermarkDialog(zoom_root, photos[:1],
+                                               "klasik")
+        dlg.deiconify()
+        dlg.update_idletasks()
+        dlg.update()
+        check("watermark buka meminta maximize",
+              "zoomed" in calls, str(calls))
+        dlg.destroy()
+    finally:
+        tk.Toplevel.state = orig_state
+    zoom_root.destroy()
+
     print("\n== EXIF + Watermark sempit skala DPI 1.25 (layar Rif) ==")
     # REGRESI v1.9.8 (screenshot Rif 3 Des 2026): jendela 798x730
     # fisik pada skala DPI 1.25 (= 638x584 logis) menampilkan

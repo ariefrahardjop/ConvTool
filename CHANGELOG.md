@@ -1,5 +1,9 @@
 # ConvTool — Perubahan
 
+## v1.9.9 (3 Des 2026)
+- **EXIF Editor + Watermark buka langsung maximize.** Atas permintaan Rif: dialog langsung layar penuh saat dibuka — ketiga kolom berdampingan dan form langsung terlihat, tidak lagi membuka kecil lalu menumpuk. Bila jendela dikecilkan manual, susunan responsif v1.9.7/v1.9.8 tetap berlaku (menumpuk, tanpa scrollbar horizontal).
+- Uji GUI 115/115, termasuk pengecekan baru: dialog meminta state zoomed saat dibuka.
+
 ## v1.9.8 (3 Des 2026)
 - **EXIF Editor pas di layar sempit berskala DPI.** v1.9.7 masih menyisakan scrollbar horizontal di jendela 798 px pada skala DPI 1.25 (screenshot Rif 3 Des 2026): tabel tag EXIF (kolom tetap 180+480 = 660 px) memaksa isi 686 px padahal canvas cuma 623 px, sehingga pratinjau bergeser ke kanan dengan ruang kosong di kiri. Kini di mode sempit kolom tabel mengecil mengikuti lebar jendela (kembali 180/480 di mode lebar) dan isi dipas selebar jendela — tidak ada scrollbar horizontal di mode sempit, di EXIF maupun Watermark.
 - Uji GUI 113/113, termasuk skenario baru skala DPI 1.25 di jendela 638x584 (setara 798x730 fisik), digeser lebih sempit, lalu kembali lebar.

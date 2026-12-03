@@ -197,6 +197,16 @@ class ExifEditorDialog(tk.Toplevel):
         # Batas tinggi isi 82% layar (sisanya tombol + tepi); lebar
         # dan tinggi jendela juga dibatasi agar muat di layar kecil.
         body.fit_to_window()
+        # Buka langsung maximize (v1.9.9, permintaan Rif 3 Des 2026:
+        # "mending buka langsung maximize saja jangan seperti itu") —
+        # dialog kecil yang menumpuk tidak disukai; layar penuh
+        # menampilkan ketiga kolom berdampingan + form langsung
+        # terlihat. Bila gagal (mis. window manager tidak mendukung),
+        # geometri fit_to_window di atas tetap dipakai.
+        try:
+            self.state("zoomed")
+        except Exception:
+            pass
         # Bind resize SESUDAH ukuran awal dipatok dari isi lebar:
         # bila di-bind sebelumnya, reflow bisa jalan di tengah
         # fit_to_window (saat update_idletasks) dan jendela malah

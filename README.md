@@ -1,4 +1,4 @@
-# ConvTool v1.9.8
+# ConvTool v1.9.9
 
 Aplikasi desktop Windows untuk 6 alat konversi & resize — dipakai lewat
 **klik kanan di Windows Explorer**. Dibangun dengan Python + tkinter
@@ -7,6 +7,18 @@ Aplikasi desktop Windows untuk 6 alat konversi & resize — dipakai lewat
 
 Bahasa UI: Indonesia (nama ukuran tetap Inggris: Small / Medium / Large /
 Phone / Custom, seperti dialog "Image Resizer for Windows").
+
+## Perubahan v1.9.9 (3 Des 2026)
+
+- **EXIF Editor + Watermark kini buka langsung maximize.** Atas
+  permintaan Rif ("mending buka langsung maximize saja"): dialog
+  langsung layar penuh saat dibuka, jadi ketiga kolom (daftar |
+  pratinjau | form) berdampingan dan form langsung terlihat — tidak
+  lagi membuka kecil lalu menumpuk. Bila jendela dikecilkan manual,
+  susunan responsif v1.9.7/v1.9.8 tetap berlaku (menumpuk, tanpa
+  scrollbar horizontal).
+- Uji GUI 115/115, termasuk pengecekan baru: dialog meminta state
+  zoomed saat dibuka.
 
 ## Perubahan v1.9.8 (3 Des 2026)
 

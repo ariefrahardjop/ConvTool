@@ -224,6 +224,14 @@ class WatermarkDialog(tk.Toplevel):
         # Batas tinggi isi 82% layar (sisanya tombol + tepi); lebar
         # dan tinggi jendela juga dibatasi agar muat di layar kecil.
         body.fit_to_window()
+        # Buka langsung maximize (v1.9.9, permintaan Rif 3 Des 2026):
+        # layar penuh menampilkan form + pratinjau berdampingan
+        # tanpa menumpuk. Bila gagal, geometri fit_to_window di
+        # atas tetap dipakai.
+        try:
+            self.state("zoomed")
+        except Exception:
+            pass
         # Bind resize SESUDAH ukuran awal dipatok dari isi lebar
         # (alasan sama seperti exif_editor).
         self.bind("<Configure>", self._on_resize)
