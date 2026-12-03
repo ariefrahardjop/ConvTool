@@ -499,6 +499,7 @@ def main():
     zoom_root.withdraw()
     calls = []
     orig_state = tk.Toplevel.state
+    import update_check as _uc
 
     def spy_state(self, *a, **k):
         if a:
@@ -513,6 +514,20 @@ def main():
         dlg.update()
         check("exif buka meminta maximize",
               "zoomed" in calls, str(calls))
+        check("exif judul menampilkan versi",
+              _uc.APP_VERSION in dlg.title(), dlg.title())
+        # Cadangan v1.9.10: state di Xvfb tetap normal (tanpa WM),
+        # jadi _ensure_maximized memasang geometri selayar penuh.
+        dlg._ensure_maximized()
+        dlg.update_idletasks()
+        dlg.update()
+        check("exif cadangan maximize memakai geometri selayar",
+              dlg.winfo_width() == dlg.winfo_screenwidth()
+              and dlg.winfo_height() == dlg.winfo_screenheight() - 48,
+              "%dx%d dari %dx%d" % (dlg.winfo_width(),
+                                    dlg.winfo_height(),
+                                    dlg.winfo_screenwidth(),
+                                    dlg.winfo_screenheight()))
         dlg.destroy()
         calls.clear()
         dlg = watermark_dialog.WatermarkDialog(zoom_root, photos[:1],
@@ -522,6 +537,18 @@ def main():
         dlg.update()
         check("watermark buka meminta maximize",
               "zoomed" in calls, str(calls))
+        check("watermark judul menampilkan versi",
+              _uc.APP_VERSION in dlg.title(), dlg.title())
+        dlg._ensure_maximized()
+        dlg.update_idletasks()
+        dlg.update()
+        check("watermark cadangan maximize memakai geometri selayar",
+              dlg.winfo_width() == dlg.winfo_screenwidth()
+              and dlg.winfo_height() == dlg.winfo_screenheight() - 48,
+              "%dx%d dari %dx%d" % (dlg.winfo_width(),
+                                    dlg.winfo_height(),
+                                    dlg.winfo_screenwidth(),
+                                    dlg.winfo_screenheight()))
         dlg.destroy()
     finally:
         tk.Toplevel.state = orig_state

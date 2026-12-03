@@ -1,5 +1,10 @@
 # ConvTool — Perubahan
 
+## v1.9.10 (3 Des 2026)
+- **Maximize lebih mantap + versi terlihat di judul dialog.** Bila state zoomed tidak menempel, dialog memasang sendiri geometri selayar penuh 250 ms sesudah dibuka. Judul dialog kini menampilkan versi, supaya langsung kelihatan versi berapa yang sedang berjalan.
+- **install.bat lebih jelas:** bila ConvTool.exe lama masih berjalan, install berhenti dulu dan menyuruh menutup semua jendela ConvTool; pesan gagal salin juga menyebut kemungkinan itu.
+- Uji GUI 119/119, termasuk pengecekan baru: cadangan maximize memakai geometri selayar dan judul menampilkan versi.
+
 ## v1.9.9 (3 Des 2026)
 - **EXIF Editor + Watermark buka langsung maximize.** Atas permintaan Rif: dialog langsung layar penuh saat dibuka — ketiga kolom berdampingan dan form langsung terlihat, tidak lagi membuka kecil lalu menumpuk. Bila jendela dikecilkan manual, susunan responsif v1.9.7/v1.9.8 tetap berlaku (menumpuk, tanpa scrollbar horizontal).
 - Uji GUI 115/115, termasuk pengecekan baru: dialog meminta state zoomed saat dibuka.

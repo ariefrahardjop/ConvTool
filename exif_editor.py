@@ -33,6 +33,7 @@ from tkinter import messagebox, ttk
 from PIL import Image, ImageTk
 
 import core
+import update_check
 from pickers import DatePickerEntry, TimePickerEntry
 from ui_common import ScrollableFrame
 
@@ -207,6 +208,10 @@ class ExifEditorDialog(tk.Toplevel):
             self.state("zoomed")
         except Exception:
             pass
+        # Cadangan (v1.9.10): bila state zoomed tidak menempel
+        # (window manager menolak / belum diterapkan saat dibuka),
+        # _ensure_maximized memasang geometri selayar penuh.
+        self._ensure_max_id = self.after(250, self._ensure_maximized)
         # Bind resize SESUDAH ukuran awal dipatok dari isi lebar:
         # bila di-bind sebelumnya, reflow bisa jalan di tengah
         # fit_to_window (saat update_idletasks) dan jendela malah
@@ -265,6 +270,37 @@ class ExifEditorDialog(tk.Toplevel):
         tag_w = max(100, int(avail * 0.28))
         self.tree.column("Tag", width=tag_w)
         self.tree.column("Nilai", width=avail - tag_w)
+
+    def destroy(self):
+        """Batalkan cadangan maximize yang belum jalan supaya tidak
+        menembak sesudah dialog ditutup (tanpa ini, after() yang
+        tertunda menimbulkan bgerror 'invalid command name' saat
+        dialog ditutup kurang dari 250 ms sesudah dibuka)."""
+        try:
+            if getattr(self, "_ensure_max_id", None):
+                self.after_cancel(self._ensure_max_id)
+        except Exception:
+            pass
+        super().destroy()
+
+    def _ensure_maximized(self):
+        """Cadangan bila state zoomed tidak menempel: bila jendela
+        belum maximize 250 ms sesudah dibuka, pasang geometri
+        selayar penuh (dikurangi ruang taskbar) supaya dialog tetap
+        terbuka besar, bukan kecil. Bila sudah zoomed, tidak
+        melakukan apa-apa. Dipanggil sekali lewat after() saat
+        dialog dibuka; bukan polling berkala."""
+        try:
+            if self.state() == "zoomed":
+                return
+        except Exception:
+            return
+        try:
+            w = self.winfo_screenwidth()
+            h = self.winfo_screenheight() - 48  # ruang taskbar
+            self.geometry("%dx%d+0+0" % (w, h))
+        except Exception:
+            pass
 
     def _apply_layout(self, mode):
         """Susun tiga kolom: berdampingan (wide) atau menumpuk
@@ -479,8 +515,9 @@ class ExifEditorDialog(tk.Toplevel):
         self.path = self.files[index]
         self.info = core.read_exif(self.path)
         p = self._pending_for(self.path)
-        self.title("Edit EXIF — Foto %d dari %d"
-                   % (index + 1, len(self.files)))
+        self.title("Edit EXIF — Foto %d dari %d (ConvTool v%s)"
+                   % (index + 1, len(self.files),
+                      update_check.APP_VERSION))
         self._loading = True
         try:
             try:

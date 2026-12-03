@@ -35,11 +35,22 @@ if "%EXE%"=="" (
   exit /b 1
 )
 
+REM Bila exe lama masih berjalan, copy akan gagal karena file
+REM terkunci - beri tahu dulu supaya user menutupnya.
+tasklist /FI "IMAGENAME eq ConvTool.exe" 2>nul | find /I "ConvTool.exe" >nul
+if not errorlevel 1 (
+  echo ConvTool.exe masih berjalan - tutup dulu semua jendela ConvTool,
+  echo lalu jalankan install.bat lagi.
+  pause
+  exit /b 1
+)
+
 echo [1/3] Menyalin ConvTool.exe ke %INSTALLDIR% ...
 mkdir "%INSTALLDIR%" 2>nul
 copy /Y "%EXE%" "%INSTALLDIR%\"
 if errorlevel 1 (
-  echo GAGAL menyalin exe.
+  echo GAGAL menyalin exe - mungkin ConvTool masih berjalan.
+  echo Tutup semua jendela ConvTool lalu jalankan install.bat lagi.
   pause
   exit /b 1
 )

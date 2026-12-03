@@ -26,6 +26,7 @@ from tkinter import messagebox, ttk
 from PIL import Image, ImageOps, ImageTk
 
 import core
+import update_check
 import watermark
 from pickers import DatePickerEntry, TimePickerEntry
 from ui_common import ScrollableFrame
@@ -37,8 +38,9 @@ class WatermarkDialog(tk.Toplevel):
         self.files = list(files)
         self.style = style
         self._current_file = self.files[0] if self.files else None
-        self.title("Watermark %s" % ("Klasik" if style == "klasik"
-                                     else "Job Timestamp"))
+        self.title("Watermark %s (ConvTool v%s)"
+                   % ("Klasik" if style == "klasik" else "Job Timestamp",
+                      update_check.APP_VERSION))
         self.resizable(True, True)
         # transient HANYA bila induk terlihat (lihat resize_dialog).
         if parent is not None and parent.winfo_viewable():
@@ -232,6 +234,9 @@ class WatermarkDialog(tk.Toplevel):
             self.state("zoomed")
         except Exception:
             pass
+        # Cadangan (v1.9.10): bila state zoomed tidak menempel,
+        # _ensure_maximized memasang geometri selayar penuh.
+        self._ensure_max_id = self.after(250, self._ensure_maximized)
         # Bind resize SESUDAH ukuran awal dipatok dari isi lebar
         # (alasan sama seperti exif_editor).
         self.bind("<Configure>", self._on_resize)
@@ -284,6 +289,34 @@ class WatermarkDialog(tk.Toplevel):
         # Lebar isi canvas menempel di nilai lama bila tidak
         # disegarkan — kolom menumpuk tetap selebar mode lebar.
         self._body.refresh_width()
+
+    def destroy(self):
+        """Batalkan cadangan maximize yang belum jalan (lihat
+        exif_editor.destroy): tanpa ini, after() yang tertunda
+        menimbulkan bgerror bila dialog ditutup kurang dari 250 ms
+        sesudah dibuka."""
+        try:
+            if getattr(self, "_ensure_max_id", None):
+                self.after_cancel(self._ensure_max_id)
+        except Exception:
+            pass
+        super().destroy()
+
+    def _ensure_maximized(self):
+        """Cadangan bila state zoomed tidak menempel (lihat
+        exif_editor._ensure_maximized): pasang geometri selayar
+        penuh bila jendela belum maximize 250 ms sesudah dibuka."""
+        try:
+            if self.state() == "zoomed":
+                return
+        except Exception:
+            return
+        try:
+            w = self.winfo_screenwidth()
+            h = self.winfo_screenheight() - 48  # ruang taskbar
+            self.geometry("%dx%d+0+0" % (w, h))
+        except Exception:
+            pass
 
     # ------------------------------------------------------------- data
 
